@@ -75,8 +75,9 @@ def parse_clinical_fields(text: str) -> Dict:
     text_lower = text.lower()
 
     # -------- Age --------
+    # Handle various formats: "45 years old", "45-year-old", "age 45", "aged 45"
     age_match = re.search(
-        r"(?:age|aged|dob)[:\s]*(\d+)|(\d+)\s*(?:years?|yo\b)",
+        r"(?:age|aged)[:\s]*(?:is\s+)?(\d+)|(\d+)[\s-]*(?:years?[\s-]*old|yo\b)",
         text_lower
     )
     age = int(age_match.group(1) or age_match.group(2)) if age_match else 50
@@ -94,7 +95,8 @@ def parse_clinical_fields(text: str) -> Dict:
     blood_pressure = f"{bp_match.group(1)}/{bp_match.group(2)}" if bp_match else "120/80"
 
     # -------- Heart Rate --------
-    hr_match = re.search(r"(?:hr|heart rate|bpm)[:\s]*(\d{2,3})", text_lower)
+    # Handle: "heart rate is 78", "HR: 78", "heart rate 78 bpm"
+    hr_match = re.search(r"(?:hr|heart rate|pulse)[:\s]*(?:is\s+)?(\d{2,3})", text_lower)
     heart_rate = int(hr_match.group(1)) if hr_match else 80
 
     # -------- Temperature (C / F handling) --------
@@ -114,26 +116,49 @@ def parse_clinical_fields(text: str) -> Dict:
         temperature = 37.0
 
     # -------- Symptoms --------
+    # Extended triggers for conversational/audio text
     symptom_triggers = [
         "symptoms",
         "complains of",
         "presents with",
-        "chief complaint"
+        "chief complaint",
+        "reports",
+        "experiencing",
+        "suffering from",
+        "has been having",
+        "came in with",
+        "patient has"
     ]
     symptoms: List[str] = []
-
-    for trigger in symptom_triggers:
-        if trigger in text_lower:
-            start = text_lower.find(trigger) + len(trigger)
-            snippet = text_lower[start:start + 200]
-            raw_items = re.split(r"[.,;]", snippet)
-            symptoms = [
-                s.strip()
-                for s in raw_items
-                if s.strip()
-                and not re.search(r"\d+/\d+|\bbp\b|\bhr\b|\btemp\b", s)
-            ]
-            break
+    
+    # Also try to extract common symptom keywords directly
+    common_symptoms = [
+        "chest pain", "headache", "dizziness", "nausea", "vomiting",
+        "fever", "cough", "shortness of breath", "fatigue", "weakness",
+        "abdominal pain", "back pain", "joint pain", "sore throat",
+        "difficulty breathing", "palpitations", "sweating", "chills",
+        "loss of appetite", "weight loss", "anxiety", "confusion"
+    ]
+    
+    # First, try direct symptom keyword matching
+    found_symptoms = [s for s in common_symptoms if s in text_lower]
+    if found_symptoms:
+        symptoms = found_symptoms
+    
+    # If no direct matches, try trigger-based extraction
+    if not symptoms:
+        for trigger in symptom_triggers:
+            if trigger in text_lower:
+                start = text_lower.find(trigger) + len(trigger)
+                snippet = text_lower[start:start + 200]
+                raw_items = re.split(r"[.,;]", snippet)
+                symptoms = [
+                    s.strip()
+                    for s in raw_items
+                    if s.strip()
+                    and not re.search(r"\d+/\d+|\bbp\b|\bhr\b|\btemp\b", s)
+                ]
+                break
 
     if not symptoms:
         symptoms = ["undocumented"]

@@ -1,6 +1,6 @@
 """
 EMR / EHR upload router for CareFlow AI.
-Handles file upload, extraction, ML triage, and storage.
+Handles file upload (documents + audio), extraction, ML triage, and storage.
 """
 
 import uuid
@@ -15,6 +15,11 @@ from app.services.emr_extraction_service import extract_patient_from_emr
 from app.services.ml_service import assess_risk
 from app.services.department_service import assign_department
 from app.services.explainability_service import generate_explanation
+from app.services.audio_processing_service import (
+    is_audio_file,
+    process_audio_to_patient_input,
+    SUPPORTED_AUDIO_FORMATS
+)
 
 
 router = APIRouter(prefix="/api/upload", tags=["Upload"])
@@ -26,8 +31,12 @@ TEMP_DIR.mkdir(exist_ok=True)
 @router.post("/")
 async def upload_emr(file: UploadFile = File(...)):
     """
-    Upload EMR/EHR file (PDF/TXT/JSON), extract patient data,
-    and process using existing ML triage pipeline.
+    Upload EMR/EHR file (PDF/TXT/JSON) or audio file,
+    extract patient data, and process using existing ML triage pipeline.
+    
+    Supported formats:
+    - Documents: PDF, TXT, JSON
+    - Audio: MP3, WAV, M4A, OGG, FLAC, WEBM, MP4
     """
     try:
         # -----------------------------
@@ -39,8 +48,16 @@ async def upload_emr(file: UploadFile = File(...)):
 
         # -----------------------------
         # Extract standardized PatientInput
+        # (Audio or Document path)
         # -----------------------------
-        patient_input = extract_patient_from_emr(str(temp_path))
+        if is_audio_file(str(temp_path)):
+            # Audio file: Transcribe → Extract
+            patient_input = process_audio_to_patient_input(str(temp_path))
+            source = "AUDIO_UPLOAD"
+        else:
+            # Document file: Direct extraction
+            patient_input = extract_patient_from_emr(str(temp_path))
+            source = "EMR_UPLOAD"
 
         # -----------------------------
         # ML Risk Assessment
@@ -101,7 +118,7 @@ async def upload_emr(file: UploadFile = File(...)):
 
         return {
             "patient": patient,
-            "source": "EMR_UPLOAD"
+            "source": source
         }
 
     except Exception as e:

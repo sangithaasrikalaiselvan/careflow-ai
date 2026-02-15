@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePatients, type Department } from "@/contexts/PatientContext";
-import { Upload } from "lucide-react";
+import { Upload, Mic } from "lucide-react";
 import { API_BASE_URL } from "@/config/api";
 
 const DEPARTMENTS: Department[] = ["Cardiology", "Neurology", "General Medicine", "Emergency", "Gynecology"];
@@ -199,14 +199,20 @@ const UploadPatient = () => {
           </CardHeader>
           <CardContent>
             <label className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border p-8 cursor-pointer hover:border-primary/50 transition-colors">
-              <Upload className="h-8 w-8 text-muted-foreground" />
+              <div className="flex gap-2">
+                <Upload className="h-8 w-8 text-muted-foreground" />
+                <Mic className="h-8 w-8 text-muted-foreground" />
+              </div>
               <span className="text-sm text-muted-foreground text-center">
-                {uploading ? "Uploading..." : "PDF, TXT, JSON (EMR/EHR)"}
+                {uploading ? "Processing..." : "Documents: PDF, TXT, JSON"}
+              </span>
+              <span className="text-xs text-muted-foreground text-center">
+                {!uploading && "Audio: MP3, WAV, M4A, OGG, FLAC"}
               </span>
               <input
                 type="file"
                 className="hidden"
-                accept=".pdf,.txt,.json"
+                accept=".pdf,.txt,.json,.mp3,.wav,.m4a,.ogg,.flac,.webm,.mp4"
                 onChange={handleFileUpload}
                 disabled={uploading}
               />
